@@ -1,41 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fundamentals Pipeline</title>
+  <title>3D-Print Foutenchecker</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <main class="app">
+    <header class="app-header">
+      <h1>3D-Print Controle</h1>
+      <p id="status-message" class="status-message">Tik op Start om een print te controleren.</p>
+    </header>
 
-  <header>
-    <h1>My Fundamentals Pipeline</h1>
-    <p>Replace this with a one-line description of your component/challenge.</p>
-  </header>
-
-  <main>
-    <!-- Camera / input feed -->
-    <section id="input-section">
-      <video id="webcam" autoplay playsinline></video>
-      <canvas id="output-canvas"></canvas>
+    <section id="input-section" class="camera-wrapper" aria-label="Cameravoorvertoning">
+      <video id="webcam" autoplay playsinline muted></video>
+      <div id="camera-error" class="camera-error hidden" role="alert">
+        De camera werkt niet of is geblokkeerd. Controleer je cameratoestemming.
+      </div>
     </section>
 
-    <!-- Prediction / result display -->
-    <section id="result-section">
-      <div id="label-container"></div>
+    <section id="result-section" class="result-card hidden" aria-live="polite">
+      <span id="result-badge" class="result-badge"></span>
+      <h2 id="result-title" class="result-title"></h2>
+      <p id="result-advice" class="result-advice"></p>
     </section>
 
-    <button id="start-btn">Start</button>
+    <button id="start-btn" class="primary-btn" type="button">Start scan</button>
   </main>
 
-  <footer>
-    <p>Built for the Technology-Driven Design module, University of Antwerp.</p>
-  </footer>
-
-  <!-- Teachable Machine library (remove if using Roboflow) -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
-
   <script src="script.js"></script>
 </body>
 </html>

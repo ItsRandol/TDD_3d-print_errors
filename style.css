@@ -1,80 +1,166 @@
 :root {
-  --bg: #0f0f10;
-  --fg: #f4f4f5;
-  --accent: #5b8cff;
-  --muted: #9a9aa2;
+  --bg: #121417;
+  --surface: #1c2026;
+  --border: #2e343d;
+  --text: #f4f6f8;
+  --muted: #9aa4b2;
+  --accent: #3b82f6;
+  --accent-disabled: #334155;
+  --ok-bg: #132a1e;
+  --ok-border: #22c55e;
+  --ok-text: #86efac;
+  --warn-bg: #2d1618;
+  --warn-border: #ef4444;
+  --warn-text: #fca5a5;
 }
 
 * {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 body {
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  background: var(--bg);
-  color: var(--fg);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.app {
+  width: 100%;
+  max-width: 480px;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-}
-
-header {
-  padding: 2rem 1.5rem 1rem;
-  text-align: center;
-}
-
-header h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.75rem;
-}
-
-header p {
-  color: var(--muted);
-  margin: 0;
-}
-
-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 1rem;
-  padding: 1rem;
 }
 
-#input-section {
-  position: relative;
-}
-
-video, canvas {
-  max-width: 100%;
-  border-radius: 12px;
-}
-
-#result-section {
-  min-height: 2rem;
-  font-size: 1.1rem;
+.app-header {
   text-align: center;
+  padding-top: 0.25rem;
 }
 
-button {
-  background: var(--accent);
-  color: white;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
-  font-size: 1rem;
-  cursor: pointer;
+.app-header h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-button:hover {
-  opacity: 0.9;
-}
-
-footer {
-  text-align: center;
-  padding: 1rem;
+.status-message {
+  margin-top: 0.35rem;
+  font-size: 0.98rem;
   color: var(--muted);
-  font-size: 0.8rem;
+}
+
+.camera-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#webcam {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camera-error {
+  position: absolute;
+  inset: 0;
+  background-color: var(--surface);
+  color: var(--warn-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.result-card {
+  background-color: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.result-card.is-ok {
+  background-color: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+
+.result-card.is-defect {
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.result-badge {
+  align-self: flex-start;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.result-card.is-ok .result-badge {
+  color: var(--ok-text);
+}
+
+.result-card.is-defect .result-badge {
+  color: var(--warn-text);
+}
+
+.result-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.result-advice {
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.primary-btn {
+  margin-top: auto;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: var(--accent);
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.primary-btn:disabled {
+  background-color: var(--accent-disabled);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.hidden {
+  display: none !important;
 }

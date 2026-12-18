@@ -1,67 +1,244 @@
-<!DOCTYPE html>
-<html lang="nl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TDD / Print Inspectie</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <div class="sheet">
-    <header class="top-bar">
-      <div class="brand">
-        <span class="square" aria-hidden="true"></span>
-        <span>TDD / 06</span>
-      </div>
-      <div class="tag">ENDER-3 GLASS QC</div>
-    </header>
+:root {
+  --bg: #f4f1ea;
+  --panel: #ece7dc;
+  --ink: #111111;
+  --muted: #524f4a;
+  --line: #111111;
+  --accent: #e64516;
+  --accent-hover: #c9380e;
+  --ok-bg: #dce8df;
+  --defect-bg: #f7dbd3;
+}
 
-    <main class="layout">
-      <section class="title-block">
-        <p class="eyebrow">3D-PRINT CONTROLE</p>
-        <h1>FOUTEN<br />IN BEELD.</h1>
-        <p class="subtitle">Richt de camera op een onderdeel om defecten snel te herkennen.</p>
-      </section>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
 
-      <section class="camera-block" aria-label="Cameravoorvertoning">
-        <div class="block-head">
-          <span>01 / CAMERA</span>
-          <span id="status-message">Klaar</span>
-        </div>
-        <div class="frame">
-          <video id="webcam" autoplay playsinline muted></video>
-          <div id="camera-error" class="error-overlay hidden" role="alert">
-            <strong>CAMERA NIET BESCHIKBAAR</strong>
-            <p>Controleer of de camera is aangesloten en toestemming heeft.</p>
-          </div>
-        </div>
-      </section>
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  min-height: 100dvh;
+  padding: 16px;
+}
 
-      <section id="result-section" class="result-block is-idle" aria-live="polite">
-        <div class="block-head">
-          <span>02 / DIAGNOSE</span>
-          <span id="result-badge">WACHTEND</span>
-        </div>
-        <div class="result-content">
-          <h2 id="result-title">—</h2>
-          <p id="result-advice">Tik op Start scan om een print te controleren.</p>
-        </div>
-      </section>
+.sheet {
+  max-width: 920px;
+  margin: 0 auto;
+  border: 2px solid var(--line);
+  background: var(--bg);
+}
 
-      <button id="start-btn" class="action-btn" type="button">
-        <span>Start scan</span>
-        <span aria-hidden="true">→</span>
-      </button>
-    </main>
+.top-bar,
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
 
-    <footer class="foot">
-      <span>GITHUB PAGES</span>
-      <span>MODEL: ./MODEL/</span>
-    </footer>
-  </div>
+.top-bar {
+  border-bottom: 2px solid var(--line);
+}
 
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
-  <script src="script.js"></script>
-</body>
-</html>
+.foot {
+  border-top: 2px solid var(--line);
+  color: var(--muted);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.square {
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  display: inline-block;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+
+.title-block {
+  grid-column: 1 / -1;
+  padding: 28px 20px;
+  border-bottom: 2px solid var(--line);
+  background: var(--panel);
+}
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+h1 {
+  font-size: clamp(44px, 9vw, 84px);
+  line-height: 0.9;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+}
+
+.subtitle {
+  margin-top: 14px;
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 46ch;
+}
+
+.camera-block,
+.result-block {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 2px solid var(--line);
+}
+
+.camera-block {
+  border-right: 2px solid var(--line);
+}
+
+.block-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 2px solid var(--line);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--bg);
+}
+
+.frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--ink);
+}
+
+#webcam {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.error-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.error-overlay strong {
+  color: var(--accent);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+
+.result-block {
+  background: var(--bg);
+}
+
+.result-block.is-ok {
+  background: var(--ok-bg);
+}
+
+.result-block.is-defect {
+  background: var(--defect-bg);
+}
+
+.result-content {
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  flex: 1;
+}
+
+#result-title {
+  font-size: clamp(30px, 5vw, 48px);
+  line-height: 0.98;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.03em;
+}
+
+#result-advice {
+  font-size: 15px;
+  line-height: 1.45;
+  max-width: 34ch;
+}
+
+.action-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+  border: 0;
+  background: var(--accent);
+  color: #ffffff;
+  padding: 20px 24px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+}
+
+.action-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.action-btn:disabled {
+  background: #c8c2b6;
+  color: #55524d;
+  cursor: not-allowed;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 720px) {
+  body {
+    padding: 0;
+  }
+
+  .sheet {
+    border-left: 0;
+    border-right: 0;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .camera-block {
+    border-right: 0;
+  }
+}

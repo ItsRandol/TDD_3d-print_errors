@@ -8,6 +8,13 @@ const resultBadge = document.getElementById("result-badge");
 const resultTitle = document.getElementById("result-title");
 const resultAdvice = document.getElementById("result-advice");
 
+const tabDiagnose = document.getElementById("tab-diagnose");
+const tabSlicer = document.getElementById("tab-slicer");
+const panelDiagnose = document.getElementById("panel-diagnose");
+const panelSlicer = document.getElementById("panel-slicer");
+const slicerSelect = document.getElementById("slicer-select");
+const slicerTips = document.getElementById("slicer-tips");
+
 const MODEL_URL = "./model/";
 const CONFIDENCE_THRESHOLD = 0.75;
 const REQUIRED_FRAMES = 5;
@@ -18,31 +25,144 @@ const CLASS_INFO = {
     status: "ok",
     badge: "OK",
     title: "Goede print",
-    advice: "Geen defect herkend. De print kan doorlopen."
+    advice: "Geen defect herkend. De print kan met de huidige instellingen doorlopen."
   },
   Stringing: {
     status: "defect",
     badge: "DEFECT",
     title: "Stringing",
-    advice: "Draden tussen delen. Controleer retractie en temperatuur."
+    advice: "Draden tussen onderdelen. Pas retractie, temperatuur of travel-snelheid aan."
   },
   Warping: {
     status: "defect",
     badge: "DEFECT",
     title: "Warping",
-    advice: "Hoeken komen los. Controleer hechting en glasbed."
+    advice: "Hoeken trekken los van het glasbed. Verbeter hechting en verminder afkoeling."
   },
   LayerShift: {
     status: "defect",
     badge: "DEFECT",
     title: "Layer Shift",
-    advice: "Lagen verschoven. Stop de print en check riemen."
+    advice: "Lagen zijn verschoven. Controleer riemen/hardware en verlaag versnelling."
   },
   PoorTopLayer: {
     status: "defect",
     badge: "DEFECT",
     title: "Ruwe bovenkant",
-    advice: "Bovenlaag niet vlak. Controleer extrusie en koeling."
+    advice: "Bovenlaag niet vlak of vlekkerig. Voeg extra toplagen toe of stel flow/koeling bij."
+  }
+};
+
+const SLICER_PATHS = {
+  cura: {
+    Stringing: [
+      { action: "Retraction Distance: verhoog met 10–20%", path: "Print Settings → Travel → Retraction Distance" },
+      { action: "Printing Temperature: verlaag met 3–5% (ca. 5–10 °C)", path: "Print Settings → Material → Printing Temperature" },
+      { action: "Travel Speed: verhoog met 15–25%", path: "Print Settings → Speed → Travel Speed" }
+    ],
+    Warping: [
+      { action: "Build Plate Temp: verhoog met 5–10% (ca. 5 °C)", path: "Print Settings → Material → Build Plate Temperature" },
+      { action: "Brim Width: voeg toe of verhoog tot 5–8 mm", path: "Print Settings → Build Plate Adhesion → Brim Width" },
+      { action: "Initial Fan Speed: zet op 0% (eerste 3–4 lagen)", path: "Print Settings → Cooling → Regular Fan Speed at Layer" }
+    ],
+    LayerShift: [
+      { action: "Print Acceleration: verlaag met 20–30%", path: "Print Settings → Speed → Enable Acceleration Control" },
+      { action: "Travel Speed: verlaag met 15–20%", path: "Print Settings → Speed → Travel Speed" },
+      { action: "Z Hop When Retracted: schakel in", path: "Print Settings → Travel → Z Hop When Retracted" }
+    ],
+    PoorTopLayer: [
+      { action: "Top Layers: verhoog met 20–40% (+1 of +2 lagen)", path: "Print Settings → Top/Bottom → Top Layers" },
+      { action: "Top Surface Flow: verlaag/verhoog licht (±3–5%)", path: "Print Settings → Material → Top Surface Skin Flow" },
+      { action: "Infill Density: verhoog met 5–10%", path: "Print Settings → Infill → Infill Density" }
+    ]
+  },
+  prusa: {
+    Stringing: [
+      { action: "Retraction Length: verhoog met 10–20%", path: "Printers → Extruder 1 → Length" },
+      { action: "Nozzle Temp: verlaag met 3–5% (ca. 5–10 °C)", path: "Filaments → Filament → Nozzle (Other layers)" },
+      { action: "Travel Speed: verhoog met 15–25%", path: "Print Settings → Speed → Travel" }
+    ],
+    Warping: [
+      { action: "Bed Temp: verhoog met 5–10% (ca. 5 °C)", path: "Filaments → Filament → Bed" },
+      { action: "Brim Width: stel in op 5–8 mm", path: "Print Settings → Skirt and brim → Brim width" },
+      { action: "Disable fan for first layers: zet op 3–4 lagen", path: "Filaments → Cooling → Disable fan for the first" }
+    ],
+    LayerShift: [
+      { action: "Default Acceleration: verlaag met 20–30%", path: "Print Settings → Speed → Acceleration control" },
+      { action: "Travel Speed: verlaag met 15–20%", path: "Print Settings → Speed → Travel" },
+      { action: "Avoid crossing perimeters: schakel in", path: "Print Settings → Layers and perimeters" }
+    ],
+    PoorTopLayer: [
+      { action: "Top solid layers: verhoog (+1 of +2 lagen)", path: "Print Settings → Layers and perimeters → Solid layers → Top" },
+      { action: "Infill Density: verhoog met 5–10%", path: "Print Settings → Infill → Fill density" },
+      { action: "Top solid infill speed: verlaag met 15–20%", path: "Print Settings → Speed → Top solid infill" }
+    ]
+  },
+  bambu: {
+    Stringing: [
+      { action: "Retraction Length: verhoog met 10–20%", path: "Filament settings → Setting Overrides → Length" },
+      { action: "Nozzle Temperature: verlaag met 3–5%", path: "Filament settings → Filament → Nozzle" },
+      { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" }
+    ],
+    Warping: [
+      { action: "Bed Temperature: verhoog met 5–10%", path: "Filament settings → Filament → Bed" },
+      { action: "Brim type: Outer brim only (5–8 mm)", path: "Process → Others → Bed adhesion → Brim type" },
+      { action: "No cooling for first layers: zet op 3–4 lagen", path: "Filament settings → Cooling → No cooling for the first" }
+    ],
+    LayerShift: [
+      { action: "Normal printing acceleration: verlaag met 20–30%", path: "Process → Speed → Acceleration" },
+      { action: "Travel Speed: verlaag met 15–20%", path: "Process → Speed → Travel" },
+      { action: "Reduce infill retraction: schakel uit", path: "Process → Others → G-code output" }
+    ],
+    PoorTopLayer: [
+      { action: "Top shell layers: verhoog (+1 of +2 lagen)", path: "Process → Strength → Top shell layers" },
+      { action: "Top surface speed: verlaag met 15–25%", path: "Process → Speed → Top surface" },
+      { action: "Flow ratio: stem bij met ±3–5%", path: "Filament settings → Filament → Flow ratio" }
+    ]
+  },
+  orca: {
+    Stringing: [
+      { action: "Retraction Length: verhoog met 10–20%", path: "Filament settings → Setting Overrides → Length" },
+      { action: "Nozzle Temperature: verlaag met 3–5%", path: "Filament settings → Filament → Nozzle" },
+      { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" }
+    ],
+    Warping: [
+      { action: "Bed Temperature: verhoog met 5–10%", path: "Filament settings → Filament → Bed" },
+      { action: "Brim type: Outer brim only (5–8 mm)", path: "Process → Others → Bed adhesion → Brim type" },
+      { action: "No cooling for first layers: zet op 3–4 lagen", path: "Filament settings → Cooling → No cooling for the first" }
+    ],
+    LayerShift: [
+      { action: "Acceleration: verlaag met 20–30%", path: "Process → Speed → Acceleration" },
+      { action: "Travel Speed: verlaag met 15–20%", path: "Process → Speed → Travel" },
+      { action: "Z hop when retracting: schakel in", path: "Filament settings → Setting Overrides → Z hop" }
+    ],
+    PoorTopLayer: [
+      { action: "Top shell layers: verhoog (+1 of +2 lagen)", path: "Process → Strength → Top shell layers" },
+      { action: "Top surface speed: verlaag met 15–25%", path: "Process → Speed → Top surface" },
+      { action: "Top surface flow ratio: stem bij met ±3–5%", path: "Process → Quality → Advanced → Top surface flow" }
+    ]
+  },
+  creality: {
+    Stringing: [
+      { action: "Retraction Distance: verhoog met 10–20%", path: "Filament settings → Setting Overrides → Retraction" },
+      { action: "Nozzle Temp: verlaag met 3–5%", path: "Filament settings → Filament → Nozzle" },
+      { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" }
+    ],
+    Warping: [
+      { action: "Bed Temp: verhoog met 5–10%", path: "Filament settings → Filament → Hot bed" },
+      { action: "Brim: Outer brim only (5–8 mm)", path: "Process → Others → Bed adhesion" },
+      { action: "First layers cooling: zet fan op 0% (3–4 lagen)", path: "Filament settings → Cooling" }
+    ],
+    LayerShift: [
+      { action: "Acceleration: verlaag met 20–30%", path: "Process → Speed → Acceleration" },
+      { action: "Travel Speed: verlaag met 15–20%", path: "Process → Speed → Travel" },
+      { action: "Z Hop: schakel in", path: "Filament settings → Setting Overrides → Z hop" }
+    ],
+    PoorTopLayer: [
+      { action: "Top shell layers: verhoog (+1 of +2 lagen)", path: "Process → Strength → Top shell layers" },
+      { action: "Top surface speed: verlaag met 15–25%", path: "Process → Speed → Top surface" },
+      { action: "Flow ratio: stem bij met ±3–5%", path: "Filament settings → Filament → Flow ratio" }
+    ]
   }
 };
 
@@ -50,15 +170,57 @@ let model = null;
 let isScanning = false;
 let currentCandidate = "";
 let consecutiveFrames = 0;
+let lastDetectedLabel = null;
 
 function setBtn(label, disabled) {
   btnText.textContent = label;
   startBtn.disabled = disabled;
 }
 
+function switchTab(tab) {
+  const showDiagnose = tab === "diagnose";
+  tabDiagnose.classList.toggle("active", showDiagnose);
+  tabDiagnose.setAttribute("aria-selected", String(showDiagnose));
+  tabSlicer.classList.toggle("active", !showDiagnose);
+  tabSlicer.setAttribute("aria-selected", String(!showDiagnose));
+
+  panelDiagnose.classList.toggle("hidden", !showDiagnose);
+  panelSlicer.classList.toggle("hidden", showDiagnose);
+}
+
+function renderSlicerTips() {
+  const slicerKey = slicerSelect.value;
+
+  if (!lastDetectedLabel) {
+    slicerTips.innerHTML = `<p class="empty-tip">Scan eerst een printdefect om gerichte slicer-aanpassingen te zien.</p>`;
+    return;
+  }
+
+  if (lastDetectedLabel === "Good") {
+    slicerTips.innerHTML = `<p class="empty-tip">Geen aanpassingen nodig — je huidige slicer-instellingen werken goed.</p>`;
+    return;
+  }
+
+  const list = SLICER_PATHS[slicerKey]?.[lastDetectedLabel];
+  if (!list) {
+    slicerTips.innerHTML = `<p class="empty-tip">Geen specifieke slicer-tips gevonden voor deze klasse.</p>`;
+    return;
+  }
+
+  slicerTips.innerHTML = list
+    .map(
+      (item) => `
+      <div class="tip-item">
+        <span class="tip-action">${item.action}</span>
+        <span class="tip-path">${item.path}</span>
+      </div>`
+    )
+    .join("");
+}
+
 async function initTeachableMachine() {
   setBtn("Camera laden...", true);
-  statusMessage.textContent = "Laden";
+  statusMessage.textContent = "LADEN";
 
   try {
     if (!model) {
@@ -78,7 +240,7 @@ async function initTeachableMachine() {
     startScanning();
   } catch (err) {
     cameraError.classList.remove("hidden");
-    statusMessage.textContent = "Geen camera";
+    statusMessage.textContent = "GEEN CAMERA";
     setBtn("Opnieuw proberen", false);
   }
 }
@@ -89,13 +251,16 @@ function startScanning() {
   resultBadge.textContent = "WACHTEND";
   resultTitle.textContent = "—";
   resultAdvice.textContent = "Houd het onderdeel stil voor de lens.";
+  lastDetectedLabel = null;
+  renderSlicerTips();
+  switchTab("diagnose");
 
   currentCandidate = "";
   consecutiveFrames = 0;
   isScanning = true;
 
   setBtn("Bezig met scannen...", true);
-  statusMessage.textContent = "Actief";
+  statusMessage.textContent = "ACTIEF";
   window.requestAnimationFrame(loop);
 }
 
@@ -132,12 +297,13 @@ async function loop() {
 
 function showResult(label) {
   isScanning = false;
+  lastDetectedLabel = label;
 
   const info = CLASS_INFO[label] || {
     status: "defect",
     badge: "DEFECT",
     title: label,
-    advice: "Controleer de print en pas je instellingen aan."
+    advice: "Controleer de print en bekijk het tabblad Slicer settings."
   };
 
   resultSection.classList.remove("is-idle", "is-ok", "is-defect");
@@ -147,9 +313,15 @@ function showResult(label) {
   resultTitle.textContent = info.title;
   resultAdvice.textContent = info.advice;
 
-  statusMessage.textContent = "Vastgezet";
+  renderSlicerTips();
+
+  statusMessage.textContent = "VASTGEZET";
   setBtn("Nieuwe scan", false);
 }
+
+tabDiagnose.addEventListener("click", () => switchTab("diagnose"));
+tabSlicer.addEventListener("click", () => switchTab("slicer"));
+slicerSelect.addEventListener("change", renderSlicerTips);
 
 startBtn.addEventListener("click", () => {
   if (!model || !webcam.srcObject) {

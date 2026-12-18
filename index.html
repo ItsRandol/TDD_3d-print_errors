@@ -13,20 +13,15 @@
         <span class="square" aria-hidden="true"></span>
         <span>TDD / 06</span>
       </div>
-      <div class="tag">ENDER-3 GLASS QC</div>
+      <div class="title-inline">3D-PRINT FOUTEN IN BEELD</div>
+      <div id="status-message" class="status-tag">KLAAR</div>
     </header>
 
     <main class="layout">
-      <section class="title-block">
-        <p class="eyebrow">3D-PRINT CONTROLE</p>
-        <h1>FOUTEN<br />IN BEELD.</h1>
-        <p class="subtitle">Richt de camera op een onderdeel om defecten snel te herkennen.</p>
-      </section>
-
       <section class="camera-block" aria-label="Cameravoorvertoning">
         <div class="block-head">
           <span>01 / CAMERA</span>
-          <span id="status-message">Klaar</span>
+          <span>ENDER-3 GLASS QC</span>
         </div>
         <div class="frame">
           <video id="webcam" autoplay playsinline muted></video>
@@ -39,25 +34,46 @@
 
       <section id="result-section" class="result-block is-idle" aria-live="polite">
         <div class="block-head">
-          <span>02 / DIAGNOSE</span>
+          <span>02 / DIAGNOSE &amp; SLICER FEEDBACK</span>
           <span id="result-badge">WACHTEND</span>
         </div>
-        <div class="result-content">
+
+        <div class="tabs" role="tablist">
+          <button id="tab-diagnose" class="tab-btn active" type="button" role="tab" aria-selected="true">
+            Diagnose
+          </button>
+          <button id="tab-slicer" class="tab-btn" type="button" role="tab" aria-selected="false">
+            Slicer settings
+          </button>
+        </div>
+
+        <div id="panel-diagnose" class="tab-panel" role="tabpanel">
           <h2 id="result-title">—</h2>
-          <p id="result-advice">Tik op Start scan om een print te controleren.</p>
+          <p id="result-advice">Tik op Start scan en houd een print stil voor de camera.</p>
+        </div>
+
+        <div id="panel-slicer" class="tab-panel hidden" role="tabpanel">
+          <div class="slicer-select-row">
+            <label for="slicer-select">SLICER</label>
+            <select id="slicer-select">
+              <option value="cura">UltiMaker Cura</option>
+              <option value="prusa">PrusaSlicer</option>
+              <option value="bambu">Bambu Studio</option>
+              <option value="orca">OrcaSlicer</option>
+              <option value="creality">Creality Print</option>
+            </select>
+          </div>
+          <div id="slicer-tips" class="slicer-tips">
+            <p class="empty-tip">Scan eerst een printdefect om gerichte slicer-aanpassingen te zien.</p>
+          </div>
         </div>
       </section>
-
-      <button id="start-btn" class="action-btn" type="button">
-        <span>Start scan</span>
-        <span aria-hidden="true">→</span>
-      </button>
     </main>
 
-    <footer class="foot">
-      <span>GITHUB PAGES</span>
-      <span>MODEL: ./MODEL/</span>
-    </footer>
+    <button id="start-btn" class="action-btn" type="button">
+      <span>Start scan</span>
+      <span aria-hidden="true">→</span>
+    </button>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>

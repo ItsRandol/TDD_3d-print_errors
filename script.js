@@ -1,5 +1,5 @@
 const startBtn = document.getElementById("start-btn");
-const btnLabel = startBtn.querySelector("span:first-child");
+const btnText = startBtn.querySelector("span:first-child");
 const webcam = document.getElementById("webcam");
 const statusMessage = document.getElementById("status-message");
 const cameraError = document.getElementById("camera-error");
@@ -13,38 +13,36 @@ const CONFIDENCE_THRESHOLD = 0.75;
 const REQUIRED_FRAMES = 5;
 
 const CLASS_INFO = {
-  Background: {
-    ignore: true
-  },
+  Background: { ignore: true },
   Good: {
     status: "ok",
-    badge: "GEEN FOUT",
+    badge: "OK",
     title: "Goede print",
-    advice: "Randen, lagen en bovenkant ogen netjes. Je kunt de print laten doorlopen."
+    advice: "Geen defect herkend. De print kan doorlopen."
   },
   Stringing: {
     status: "defect",
-    badge: "DEFECT 01",
+    badge: "DEFECT",
     title: "Stringing",
-    advice: "Draden tussen onderdelen zichtbaar. Controleer retractie en temperatuur zodra je pauzeert."
+    advice: "Draden tussen delen. Controleer retractie en temperatuur."
   },
   Warping: {
     status: "defect",
-    badge: "DEFECT 02",
+    badge: "DEFECT",
     title: "Warping",
-    advice: "Hoeken of randen trekken los van het glasbed. Controleer hechting, tocht en bedcondities."
+    advice: "Hoeken komen los. Controleer hechting en glasbed."
   },
   LayerShift: {
     status: "defect",
-    badge: "DEFECT 03",
+    badge: "DEFECT",
     title: "Layer Shift",
-    advice: "Zichtbare verschuiving tussen lagen. Pauzeer of stop de print en controleer riemen en obstakels."
+    advice: "Lagen verschoven. Stop de print en check riemen."
   },
   PoorTopLayer: {
     status: "defect",
-    badge: "DEFECT 04",
+    badge: "DEFECT",
     title: "Ruwe bovenkant",
-    advice: "Bovenlaag is niet vlak of vertoont vlekken. Controleer extrusie, koeling en lichtinval bij inspectie."
+    advice: "Bovenlaag niet vlak. Controleer extrusie en koeling."
   }
 };
 
@@ -53,20 +51,18 @@ let isScanning = false;
 let currentCandidate = "";
 let consecutiveFrames = 0;
 
-function setButtonState(text, disabled) {
-  btnLabel.textContent = text;
+function setBtn(label, disabled) {
+  btnText.textContent = label;
   startBtn.disabled = disabled;
 }
 
 async function initTeachableMachine() {
-  setButtonState("Camera laden...", true);
-  statusMessage.textContent = "Model en camera worden voorbereid.";
+  setBtn("Camera laden...", true);
+  statusMessage.textContent = "Laden";
 
   try {
     if (!model) {
-      const modelURL = MODEL_URL + "model.json";
-      const metadataURL = MODEL_URL + "metadata.json";
-      model = await tmImage.load(modelURL, metadataURL);
+      model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
     }
 
     if (!webcam.srcObject) {
@@ -80,10 +76,10 @@ async function initTeachableMachine() {
 
     cameraError.classList.add("hidden");
     startScanning();
-  } catch (error) {
+  } catch (err) {
     cameraError.classList.remove("hidden");
-    statusMessage.textContent = "Geen cameratoegang beschikbaar.";
-    setButtonState("Opnieuw proberen", false);
+    statusMessage.textContent = "Geen camera";
+    setBtn("Opnieuw proberen", false);
   }
 }
 
@@ -92,15 +88,14 @@ function startScanning() {
   resultSection.classList.add("is-idle");
   resultBadge.textContent = "WACHTEND";
   resultTitle.textContent = "—";
-  resultAdvice.textContent = "Houd het onderdeel rustig in het kader.";
+  resultAdvice.textContent = "Houd het onderdeel stil voor de lens.";
 
   currentCandidate = "";
   consecutiveFrames = 0;
   isScanning = true;
 
-  setButtonState("Bezig met scannen...", true);
-  statusMessage.textContent = "Actieve inspectie loopt.";
-
+  setBtn("Bezig met scannen...", true);
+  statusMessage.textContent = "Actief";
   window.requestAnimationFrame(loop);
 }
 
@@ -108,25 +103,20 @@ async function loop() {
   if (!isScanning) return;
 
   const predictions = await model.predict(webcam);
-
-  let topPrediction = predictions[0];
+  let top = predictions[0];
   for (let i = 1; i < predictions.length; i++) {
-    if (predictions[i].probability > topPrediction.probability) {
-      topPrediction = predictions[i];
+    if (predictions[i].probability > top.probability) {
+      top = predictions[i];
     }
   }
 
-  const label = topPrediction.className;
+  const label = top.className;
   const info = CLASS_INFO[label];
-  const isIgnored = info && info.ignore === true;
+  const ignored = info && info.ignore === true;
 
-  if (!isIgnored && topPrediction.probability >= CONFIDENCE_THRESHOLD) {
-    if (label === currentCandidate) {
-      consecutiveFrames += 1;
-    } else {
-      currentCandidate = label;
-      consecutiveFrames = 1;
-    }
+  if (!ignored && top.probability >= CONFIDENCE_THRESHOLD) {
+    consecutiveFrames = label === currentCandidate ? consecutiveFrames + 1 : 1;
+    currentCandidate = label;
 
     if (consecutiveFrames >= REQUIRED_FRAMES) {
       showResult(label);
@@ -145,9 +135,9 @@ function showResult(label) {
 
   const info = CLASS_INFO[label] || {
     status: "defect",
-    badge: "GEDETECTEERD",
+    badge: "DEFECT",
     title: label,
-    advice: "Controleer de print en pas indien nodig je aanpak aan."
+    advice: "Controleer de print en pas je instellingen aan."
   };
 
   resultSection.classList.remove("is-idle", "is-ok", "is-defect");
@@ -157,8 +147,8 @@ function showResult(label) {
   resultTitle.textContent = info.title;
   resultAdvice.textContent = info.advice;
 
-  statusMessage.textContent = "Diagnose vastgezet.";
-  setButtonState("Nieuwe scan", false);
+  statusMessage.textContent = "Vastgezet";
+  setBtn("Nieuwe scan", false);
 }
 
 startBtn.addEventListener("click", () => {

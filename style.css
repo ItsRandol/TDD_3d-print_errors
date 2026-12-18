@@ -36,7 +36,6 @@ body {
   background: var(--bg);
 }
 
-/* Header */
 .top-bar {
   display: flex;
   justify-content: space-between;
@@ -76,7 +75,6 @@ body {
   color: var(--accent);
 }
 
-/* Main Adaptive Grid */
 .layout {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
@@ -109,6 +107,24 @@ body {
   text-transform: uppercase;
   background: var(--bg);
   flex-shrink: 0;
+}
+
+.mini-btn {
+  border: 1.5px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: clamp(9px, 1vmin, 12px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .frame {
@@ -150,7 +166,6 @@ body {
   line-height: 1.35;
 }
 
-/* Result & Tabs */
 .result-block {
   background: var(--bg);
 }
@@ -217,7 +232,6 @@ body {
   max-width: 36ch;
 }
 
-/* Slicer Tab */
 #panel-slicer {
   justify-content: flex-start;
   gap: clamp(8px, 1.2vh, 14px);
@@ -282,7 +296,6 @@ body {
   line-height: 1.35;
 }
 
-/* Bottom Action Button */
 .action-btn {
   width: 100%;
   border: 0;
@@ -315,7 +328,6 @@ body {
   display: none !important;
 }
 
-/* Mobile / Portrait Stack */
 @media (max-width: 760px) {
   .sheet {
     border-left: 0;

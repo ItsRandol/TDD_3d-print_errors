@@ -4,6 +4,8 @@ const camToggleBtn = document.getElementById("cam-toggle-btn");
 const webcam = document.getElementById("webcam");
 const statusMessage = document.getElementById("status-message");
 const cameraError = document.getElementById("camera-error");
+const errorTitle = cameraError.querySelector("strong");
+const errorText = cameraError.querySelector("p");
 const resultSection = document.getElementById("result-section");
 const resultBadge = document.getElementById("result-badge");
 const resultTitle = document.getElementById("result-title");
@@ -174,6 +176,43 @@ let consecutiveFrames = 0;
 let lastDetectedLabel = null;
 let facingMode = "environment";
 
+function showOverlayError(tag, message, statusLabel) {
+  if (errorTitle) errorTitle.textContent = tag;
+  if (errorText) errorText.textContent = message;
+  cameraError.classList.remove("hidden");
+  statusMessage.textContent = statusLabel;
+}
+
+function describeCameraError(err) {
+  const name = err && err.name ? err.name : "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return {
+      tag: "TOESTEMMING VEREIST",
+      msg: "Chrome heeft geen toestemming. Klik links op het icoon bij de adresbalk, zet Camera op Toestaan en klik Opnieuw proberen.",
+      status: "TOESTEMMING"
+    };
+  }
+  if (name === "NotReadableError" || name === "TrackStartError") {
+    return {
+      tag: "CAMERA IN GEBRUIK",
+      msg: "Sluit andere apps of tabs die de camera gebruiken (zoals Teams, Zoom of een andere browser) en probeer opnieuw.",
+      status: "BEZET"
+    };
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return {
+      tag: "GEEN CAMERA GEVONDEN",
+      msg: "Geen actieve camera gedetecteerd op dit toestel.",
+      status: "GEEN CAMERA"
+    };
+  }
+  return {
+    tag: "CAMERA FOUT",
+    msg: "Kon de camera niet starten (" + (name || "onbekend") + "). Controleer browser- en systeeminstellingen.",
+    status: "CAMERA FOUT"
+  };
+}
+
 function stopCurrentStream() {
   const stream = webcam.srcObject;
   if (stream && typeof stream.getTracks === "function") {
@@ -188,6 +227,15 @@ function updateCamToggleLabel() {
 
 async function openCameraStream() {
   stopCurrentStream();
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showOverlayError(
+      "BROWSER NIET ONDERSTEUND",
+      "Deze browser ondersteunt geen cameratoegang via getUserMedia.",
+      "GEEN CAMERA"
+    );
+    return false;
+  }
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -209,7 +257,8 @@ async function openCameraStream() {
       cameraError.classList.add("hidden");
       return true;
     } catch (fallbackErr) {
-      cameraError.classList.remove("hidden");
+      const info = describeCameraError(fallbackErr || preferredErr);
+      showOverlayError(info.tag, info.msg, info.status);
       return false;
     }
   }
@@ -265,22 +314,24 @@ async function initTeachableMachine() {
   setBtn("Camera laden...", true);
   statusMessage.textContent = "LADEN";
 
+  const camOk = await openCameraStream();
+  if (!camOk) {
+    setBtn("Opnieuw proberen", false);
+    return;
+  }
+
   try {
     if (!model) {
       model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
     }
-
-    const camOk = await openCameraStream();
-    if (!camOk) {
-      statusMessage.textContent = "GEEN CAMERA";
-      setBtn("Opnieuw proberen", false);
-      return;
-    }
-
     startScanning();
   } catch (err) {
-    cameraError.classList.remove("hidden");
-    statusMessage.textContent = "MODEL FOUT";
+    stopCurrentStream();
+    showOverlayError(
+      "MODEL NIET GEVONDEN",
+      "Camera werkt, maar ./model/model.json ontbreekt nog. Upload eerst je Teachable Machine-export naar de map model.",
+      "MODEL MIST"
+    );
     setBtn("Opnieuw proberen", false);
   }
 }
@@ -369,7 +420,6 @@ camToggleBtn.addEventListener("click", async () => {
     statusMessage.textContent = "WISSELEN";
     const ok = await openCameraStream();
     if (!ok) {
-      statusMessage.textContent = "GEEN CAMERA";
       setBtn("Opnieuw proberen", false);
       return;
     }

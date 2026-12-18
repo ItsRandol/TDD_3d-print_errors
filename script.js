@@ -1,4 +1,5 @@
 const startBtn = document.getElementById("start-btn");
+const btnLabel = startBtn.querySelector("span:first-child");
 const webcam = document.getElementById("webcam");
 const statusMessage = document.getElementById("status-message");
 const cameraError = document.getElementById("camera-error");
@@ -17,31 +18,31 @@ const CLASS_INFO = {
   },
   Good: {
     status: "ok",
-    badge: "Geen fout gevonden",
+    badge: "GEEN FOUT",
     title: "Goede print",
     advice: "Randen, lagen en bovenkant ogen netjes. Je kunt de print laten doorlopen."
   },
   Stringing: {
     status: "defect",
-    badge: "Printdefect",
+    badge: "DEFECT 01",
     title: "Stringing",
     advice: "Draden tussen onderdelen zichtbaar. Controleer retractie en temperatuur zodra je pauzeert."
   },
   Warping: {
     status: "defect",
-    badge: "Printdefect",
+    badge: "DEFECT 02",
     title: "Warping",
     advice: "Hoeken of randen trekken los van het glasbed. Controleer hechting, tocht en bedcondities."
   },
   LayerShift: {
     status: "defect",
-    badge: "Printdefect",
+    badge: "DEFECT 03",
     title: "Layer Shift",
     advice: "Zichtbare verschuiving tussen lagen. Pauzeer of stop de print en controleer riemen en obstakels."
   },
   PoorTopLayer: {
     status: "defect",
-    badge: "Printdefect",
+    badge: "DEFECT 04",
     title: "Ruwe bovenkant",
     advice: "Bovenlaag is niet vlak of vertoont vlekken. Controleer extrusie, koeling en lichtinval bij inspectie."
   }
@@ -52,10 +53,14 @@ let isScanning = false;
 let currentCandidate = "";
 let consecutiveFrames = 0;
 
+function setButtonState(text, disabled) {
+  btnLabel.textContent = text;
+  startBtn.disabled = disabled;
+}
+
 async function initTeachableMachine() {
-  startBtn.disabled = true;
-  startBtn.textContent = "Camera laden...";
-  statusMessage.textContent = "Even geduld, model en camera starten...";
+  setButtonState("Camera laden...", true);
+  statusMessage.textContent = "Model en camera worden voorbereid.";
 
   try {
     if (!model) {
@@ -78,21 +83,23 @@ async function initTeachableMachine() {
   } catch (error) {
     cameraError.classList.remove("hidden");
     statusMessage.textContent = "Geen cameratoegang beschikbaar.";
-    startBtn.disabled = false;
-    startBtn.textContent = "Opnieuw proberen";
+    setButtonState("Opnieuw proberen", false);
   }
 }
 
 function startScanning() {
-  resultSection.classList.add("hidden");
   resultSection.classList.remove("is-ok", "is-defect");
+  resultSection.classList.add("is-idle");
+  resultBadge.textContent = "WACHTEND";
+  resultTitle.textContent = "—";
+  resultAdvice.textContent = "Houd het onderdeel rustig in het kader.";
+
   currentCandidate = "";
   consecutiveFrames = 0;
   isScanning = true;
 
-  startBtn.disabled = true;
-  startBtn.textContent = "Bezig met scannen...";
-  statusMessage.textContent = "Houd de 3D-print rustig voor de camera.";
+  setButtonState("Bezig met scannen...", true);
+  statusMessage.textContent = "Actieve inspectie loopt.";
 
   window.requestAnimationFrame(loop);
 }
@@ -138,21 +145,20 @@ function showResult(label) {
 
   const info = CLASS_INFO[label] || {
     status: "defect",
-    badge: "Gedetecteerd",
+    badge: "GEDETECTEERD",
     title: label,
     advice: "Controleer de print en pas indien nodig je aanpak aan."
   };
 
-  resultSection.classList.remove("hidden", "is-ok", "is-defect");
+  resultSection.classList.remove("is-idle", "is-ok", "is-defect");
   resultSection.classList.add(info.status === "ok" ? "is-ok" : "is-defect");
 
   resultBadge.textContent = info.badge;
   resultTitle.textContent = info.title;
   resultAdvice.textContent = info.advice;
 
-  statusMessage.textContent = "Resultaat vastgezet.";
-  startBtn.disabled = false;
-  startBtn.textContent = "Nieuwe scan";
+  statusMessage.textContent = "Diagnose vastgezet.";
+  setButtonState("Nieuwe scan", false);
 }
 
 startBtn.addEventListener("click", () => {

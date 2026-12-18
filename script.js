@@ -11,8 +11,6 @@ const MODEL_URL = "./model/";
 const CONFIDENCE_THRESHOLD = 0.75;
 const REQUIRED_FRAMES = 5;
 
-// Pas de sleutels hieronder exact aan zodat ze overeenkomen met jouw class-namen in metadata.json.
-// Klassen met ignore: true (zoals Background) worden nooit als resultaat getoond.
 const CLASS_INFO = {
   Background: {
     ignore: true
@@ -21,31 +19,31 @@ const CLASS_INFO = {
     status: "ok",
     badge: "Geen fout gevonden",
     title: "Goede print",
-    advice: "Lagen en hechting ogen stabiel. Je kunt de print laten doorlopen."
+    advice: "Randen, lagen en bovenkant ogen netjes. Je kunt de print laten doorlopen."
   },
   Stringing: {
     status: "defect",
     badge: "Printdefect",
     title: "Stringing",
-    advice: "Fijne draden tussen onderdelen. Verlaag de nozzle-temperatuur licht of verhoog retraction."
+    advice: "Draden tussen onderdelen zichtbaar. Controleer retractie en temperatuur zodra je pauzeert."
   },
   Warping: {
     status: "defect",
     badge: "Printdefect",
     title: "Warping",
-    advice: "Hoeken trekken los van het bed. Reinig de bouwplaat en controleer bedtemperatuur of brim."
+    advice: "Hoeken of randen trekken los van het glasbed. Controleer hechting, tocht en bedcondities."
   },
   LayerShift: {
     status: "defect",
     badge: "Printdefect",
     title: "Layer Shift",
-    advice: "Lagen zijn verschoven. Stop de print en controleer riemspanning en of de printkop nergens tegenaan loopt."
+    advice: "Zichtbare verschuiving tussen lagen. Pauzeer of stop de print en controleer riemen en obstakels."
   },
-  UnderExtrusion: {
+  PoorTopLayer: {
     status: "defect",
     badge: "Printdefect",
-    title: "Under-extrusion",
-    advice: "Te weinig materiaal tussen de lijnen. Controleer op een verstopte nozzle of verhoog de flow licht."
+    title: "Ruwe bovenkant",
+    advice: "Bovenlaag is niet vlak of vertoont vlekken. Controleer extrusie, koeling en lichtinval bij inspectie."
   }
 };
 
@@ -142,7 +140,7 @@ function showResult(label) {
     status: "defect",
     badge: "Gedetecteerd",
     title: label,
-    advice: "Controleer de print en pas indien nodig je instellingen aan."
+    advice: "Controleer de print en pas indien nodig je aanpak aan."
   };
 
   resultSection.classList.remove("hidden", "is-ok", "is-defect");

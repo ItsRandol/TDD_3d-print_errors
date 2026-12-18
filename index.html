@@ -4,74 +4,58 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TDD / Print Inspectie</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="page-frame">
-    <header class="masthead">
-      <div class="masthead-cell brand">
-        <span class="dot" aria-hidden="true"></span>
+  <div class="sheet">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="square" aria-hidden="true"></span>
         <span>TDD / 06</span>
       </div>
-      <div class="masthead-cell meta">
-        <span>ENDER-3 GLASS</span>
-        <span>VISION QC</span>
-      </div>
+      <div class="tag">ENDER-3 GLASS QC</div>
     </header>
 
-    <main class="grid-main">
-      <section class="hero-cell">
-        <p class="kicker">KWALITEITSCONTROLE</p>
-        <h1>PRINT<br />FOUTEN.</h1>
-        <p class="lead">Houd een onderdeel voor de camera om directe defecten te herkennen.</p>
+    <main class="layout">
+      <section class="title-block">
+        <p class="eyebrow">3D-PRINT CONTROLE</p>
+        <h1>FOUTEN<br />IN BEELD.</h1>
+        <p class="subtitle">Richt de camera op een onderdeel om defecten snel te herkennen.</p>
       </section>
 
-      <aside class="index-cell" aria-label="Status">
-        <div class="index-top">
-          <span>STATUS</span>
-          <span class="accent-mark">■</span>
+      <section class="camera-block" aria-label="Cameravoorvertoning">
+        <div class="block-head">
+          <span>01 / CAMERA</span>
+          <span id="status-message">Klaar</span>
         </div>
-        <p id="status-message" class="status-readout">Klaar om te starten.</p>
-      </aside>
-
-      <section id="input-section" class="camera-cell" aria-label="Cameravoorvertoning">
-        <div class="cell-bar">
-          <span>01 / OPTISCHE INVOER</span>
-          <span>LIVE</span>
-        </div>
-        <div class="camera-stage">
+        <div class="frame">
           <video id="webcam" autoplay playsinline muted></video>
-          <div id="camera-error" class="camera-error hidden" role="alert">
-            <span class="error-tag">NO CAMERA</span>
-            <p>De camera werkt niet of is geblokkeerd. Controleer je cameratoestemming.</p>
+          <div id="camera-error" class="error-overlay hidden" role="alert">
+            <strong>CAMERA NIET BESCHIKBAAR</strong>
+            <p>Controleer of de camera is aangesloten en toestemming heeft.</p>
           </div>
         </div>
       </section>
 
-      <section id="result-section" class="result-cell is-idle" aria-live="polite">
-        <div class="cell-bar">
+      <section id="result-section" class="result-block is-idle" aria-live="polite">
+        <div class="block-head">
           <span>02 / DIAGNOSE</span>
-          <span id="result-badge" class="result-badge">WACHTEND</span>
+          <span id="result-badge">WACHTEND</span>
         </div>
-        <div class="result-body">
-          <h2 id="result-title" class="result-title">—</h2>
-          <p id="result-advice" class="result-advice">Start een scan en houd de print stil voor de lens.</p>
+        <div class="result-content">
+          <h2 id="result-title">—</h2>
+          <p id="result-advice">Tik op Start scan om een print te controleren.</p>
         </div>
       </section>
 
-      <div class="action-cell">
-        <button id="start-btn" class="primary-btn" type="button">
-          <span>Start scan</span>
-          <span class="btn-arrow" aria-hidden="true">→</span>
-        </button>
-      </div>
+      <button id="start-btn" class="action-btn" type="button">
+        <span>Start scan</span>
+        <span aria-hidden="true">→</span>
+      </button>
     </main>
 
-    <footer class="colophon">
-      <span>STATIC / NO-TELEMETRY</span>
+    <footer class="foot">
+      <span>GITHUB PAGES</span>
       <span>MODEL: ./MODEL/</span>
     </footer>
   </div>

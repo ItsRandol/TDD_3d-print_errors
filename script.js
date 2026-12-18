@@ -1,5 +1,6 @@
 const startBtn = document.getElementById("start-btn");
 const btnText = startBtn.querySelector("span:first-child");
+const camToggleBtn = document.getElementById("cam-toggle-btn");
 const webcam = document.getElementById("webcam");
 const statusMessage = document.getElementById("status-message");
 const cameraError = document.getElementById("camera-error");
@@ -171,6 +172,48 @@ let isScanning = false;
 let currentCandidate = "";
 let consecutiveFrames = 0;
 let lastDetectedLabel = null;
+let facingMode = "environment";
+
+function stopCurrentStream() {
+  const stream = webcam.srcObject;
+  if (stream && typeof stream.getTracks === "function") {
+    stream.getTracks().forEach((track) => track.stop());
+  }
+  webcam.srcObject = null;
+}
+
+function updateCamToggleLabel() {
+  camToggleBtn.textContent = facingMode === "environment" ? "CAM: ACHTER" : "CAM: VOOR";
+}
+
+async function openCameraStream() {
+  stopCurrentStream();
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facingMode } },
+      audio: false
+    });
+    webcam.srcObject = stream;
+    await webcam.play();
+    cameraError.classList.add("hidden");
+    return true;
+  } catch (preferredErr) {
+    try {
+      const fallbackStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false
+      });
+      webcam.srcObject = fallbackStream;
+      await webcam.play();
+      cameraError.classList.add("hidden");
+      return true;
+    } catch (fallbackErr) {
+      cameraError.classList.remove("hidden");
+      return false;
+    }
+  }
+}
 
 function setBtn(label, disabled) {
   btnText.textContent = label;
@@ -227,20 +270,17 @@ async function initTeachableMachine() {
       model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
     }
 
-    if (!webcam.srcObject) {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false
-      });
-      webcam.srcObject = stream;
-      await webcam.play();
+    const camOk = await openCameraStream();
+    if (!camOk) {
+      statusMessage.textContent = "GEEN CAMERA";
+      setBtn("Opnieuw proberen", false);
+      return;
     }
 
-    cameraError.classList.add("hidden");
     startScanning();
   } catch (err) {
     cameraError.classList.remove("hidden");
-    statusMessage.textContent = "GEEN CAMERA";
+    statusMessage.textContent = "MODEL FOUT";
     setBtn("Opnieuw proberen", false);
   }
 }
@@ -319,6 +359,29 @@ function showResult(label) {
   setBtn("Nieuwe scan", false);
 }
 
+camToggleBtn.addEventListener("click", async () => {
+  facingMode = facingMode === "environment" ? "user" : "environment";
+  updateCamToggleLabel();
+
+  if (webcam.srcObject || isScanning) {
+    isScanning = false;
+    setBtn("Camera laden...", true);
+    statusMessage.textContent = "WISSELEN";
+    const ok = await openCameraStream();
+    if (!ok) {
+      statusMessage.textContent = "GEEN CAMERA";
+      setBtn("Opnieuw proberen", false);
+      return;
+    }
+    if (model) {
+      startScanning();
+    } else {
+      setBtn("Start scan", false);
+      statusMessage.textContent = "KLAAR";
+    }
+  }
+});
+
 tabDiagnose.addEventListener("click", () => switchTab("diagnose"));
 tabSlicer.addEventListener("click", () => switchTab("slicer"));
 slicerSelect.addEventListener("change", renderSlicerTips);
@@ -330,3 +393,5 @@ startBtn.addEventListener("click", () => {
     startScanning();
   }
 });
+
+updateCamToggleLabel();

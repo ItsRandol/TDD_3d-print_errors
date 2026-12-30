@@ -21,10 +21,15 @@
       <section class="camera-block" aria-label="Cameravoorvertoning">
         <div class="block-head">
           <span>01 / CAMERA</span>
-          <button id="cam-toggle-btn" class="mini-btn" type="button">CAM: ACHTER</button>
+          <div class="head-actions">
+            <label for="image-upload" class="mini-btn" role="button" tabindex="0">UPLOAD</label>
+            <input type="file" id="image-upload" accept="image/*" hidden />
+            <button id="cam-toggle-btn" class="mini-btn" type="button">CAM: ACHTER</button>
+          </div>
         </div>
         <div class="frame">
           <video id="webcam" autoplay playsinline muted></video>
+          <img id="uploaded-image" class="hidden" alt="Geüploade afbeelding" />
           <div id="camera-error" class="error-overlay hidden" role="alert">
             <strong>CAMERA NIET BESCHIKBAAR</strong>
             <p>Controleer of de camera is aangesloten en toestemming heeft.</p>

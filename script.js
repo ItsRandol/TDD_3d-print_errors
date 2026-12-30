@@ -439,11 +439,62 @@ tabSlicer.addEventListener("click", () => switchTab("slicer"));
 slicerSelect.addEventListener("change", renderSlicerTips);
 
 startBtn.addEventListener("click", () => {
+  uploadedImage.classList.add("hidden");
+  webcam.classList.remove("hidden");
+
   if (!model || !webcam.srcObject) {
     initTeachableMachine();
   } else {
     startScanning();
   }
 });
+async function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
 
+  isScanning = false;
+  stopCurrentStream();
+  cameraError.classList.add("hidden");
+
+  // Wissel weergave naar geüploade afbeelding
+  webcam.classList.add("hidden");
+  uploadedImage.classList.remove("hidden");
+  statusMessage.textContent = "LADEN";
+  setBtn("Analyseren...", true);
+
+  const objectUrl = URL.createObjectURL(file);
+  uploadedImage.onload = async () => {
+    try {
+      if (!model) {
+        model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+      }
+
+      const predictions = await model.predict(uploadedImage);
+      let top = predictions[0];
+      for (let i = 1; i < predictions.length; i++) {
+        if (predictions[i].probability > top.probability) {
+          top = predictions[i];
+        }
+      }
+
+      showResult(top.className);
+      resultAdvice.textContent += ` (${(top.probability * 100).toFixed(1)}% zekerheid)`;
+      switchTab("diagnose");
+    } catch (err) {
+      showOverlayError(
+        "MODEL NIET GEVONDEN",
+        "Kon ./model/model.json niet laden om de afbeelding te analyseren.",
+        "MODEL MIST"
+      );
+      setBtn("Opnieuw proberen", false);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+      imageUpload.value = "";
+    }
+  };
+
+  uploadedImage.src = objectUrl;
+}
+
+imageUpload.addEventListener("change", handleImageUpload);
 updateCamToggleLabel();

@@ -17,6 +17,8 @@ const panelDiagnose = document.getElementById("panel-diagnose");
 const panelSlicer = document.getElementById("panel-slicer");
 const slicerSelect = document.getElementById("slicer-select");
 const slicerTips = document.getElementById("slicer-tips");
+const imageUpload = document.getElementById("image-upload");
+const uploadedImage = document.getElementById("uploaded-image");
 
 const MODEL_URL = "./model/";
 const CONFIDENCE_THRESHOLD = 0.75;

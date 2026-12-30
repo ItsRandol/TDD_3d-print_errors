@@ -350,3 +350,16 @@ body {
     border-bottom: 2px solid var(--line);
   }
 }
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#uploaded-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: var(--ink);
+}

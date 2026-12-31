@@ -162,6 +162,20 @@ body {
   background: var(--ink);
 }
 
+.model-preview {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: clamp(72px, 14vmin, 118px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  border: 2px solid var(--accent);
+  background: var(--ink);
+  z-index: 5;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
 .focus-ring {
   position: absolute;
   width: 56px;

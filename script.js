@@ -2,6 +2,11 @@ const startBtn = document.getElementById("start-btn");
 const btnText = startBtn.querySelector("span:first-child");
 const camToggleBtn = document.getElementById("cam-toggle-btn");
 const webcam = document.getElementById("webcam");
+const cameraFrame = document.getElementById("camera-frame");
+const imageUpload = document.getElementById("image-upload");
+const uploadedImage = document.getElementById("uploaded-image");
+const focusRing = document.getElementById("focus-ring");
+const zoomControls = document.getElementById("zoom-controls");
 const statusMessage = document.getElementById("status-message");
 const cameraError = document.getElementById("camera-error");
 const errorTitle = cameraError.querySelector("strong");
@@ -17,8 +22,6 @@ const panelDiagnose = document.getElementById("panel-diagnose");
 const panelSlicer = document.getElementById("panel-slicer");
 const slicerSelect = document.getElementById("slicer-select");
 const slicerTips = document.getElementById("slicer-tips");
-const imageUpload = document.getElementById("image-upload");
-const uploadedImage = document.getElementById("uploaded-image");
 
 const MODEL_URL = "./model/";
 const CONFIDENCE_THRESHOLD = 0.75;
@@ -116,7 +119,7 @@ const SLICER_PATHS = {
     ],
     LayerShift: [
       { action: "Normal printing acceleration: verlaag met 20–30%", path: "Process → Speed → Acceleration" },
-      { action: "Travel Speed: verlaag met 15–20%", path: "Process → Speed → Travel" },
+      { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" },
       { action: "Reduce infill retraction: schakel uit", path: "Process → Others → G-code output" }
     ],
     PoorTopLayer: [
@@ -178,6 +181,19 @@ let consecutiveFrames = 0;
 let lastDetectedLabel = null;
 let facingMode = "environment";
 
+let activeVideoTrack = null;
+let supportsNativeZoom = false;
+let currentZoom = 1;
+let minZoom = 1;
+let maxZoom = 3;
+let pinchStartDist = null;
+let pinchStartZoom = 1;
+
+const cropCanvas = document.createElement("canvas");
+cropCanvas.width = 224;
+cropCanvas.height = 224;
+const cropCtx = cropCanvas.getContext("2d");
+
 function showOverlayError(tag, message, statusLabel) {
   if (errorTitle) errorTitle.textContent = tag;
   if (errorText) errorText.textContent = message;
@@ -190,14 +206,14 @@ function describeCameraError(err) {
   if (name === "NotAllowedError" || name === "PermissionDeniedError") {
     return {
       tag: "TOESTEMMING VEREIST",
-      msg: "Chrome heeft geen toestemming. Klik links op het icoon bij de adresbalk, zet Camera op Toestaan en klik Opnieuw proberen.",
+      msg: "Geen cameratoestemming. Controleer de browserinstellingen voor deze site en probeer opnieuw.",
       status: "TOESTEMMING"
     };
   }
   if (name === "NotReadableError" || name === "TrackStartError") {
     return {
       tag: "CAMERA IN GEBRUIK",
-      msg: "Sluit andere apps of tabs die de camera gebruiken (zoals Teams, Zoom of een andere browser) en probeer opnieuw.",
+      msg: "Sluit andere apps of tabs die de camera gebruiken en probeer opnieuw.",
       status: "BEZET"
     };
   }
@@ -221,10 +237,72 @@ function stopCurrentStream() {
     stream.getTracks().forEach((track) => track.stop());
   }
   webcam.srcObject = null;
+  activeVideoTrack = null;
+  zoomControls.classList.add("hidden");
 }
 
 function updateCamToggleLabel() {
   camToggleBtn.textContent = facingMode === "environment" ? "CAM: ACHTER" : "CAM: VOOR";
+}
+
+function setupCameraControls(stream) {
+  activeVideoTrack = stream.getVideoTracks()[0] || null;
+  supportsNativeZoom = false;
+  currentZoom = 1;
+  minZoom = 1;
+  maxZoom = 3;
+  webcam.style.transform = "scale(1)";
+
+  if (activeVideoTrack && typeof activeVideoTrack.getCapabilities === "function") {
+    const caps = activeVideoTrack.getCapabilities();
+    if (caps.zoom) {
+      supportsNativeZoom = true;
+      minZoom = caps.zoom.min || 1;
+      maxZoom = Math.min(caps.zoom.max || 4, 8);
+      currentZoom = minZoom;
+    }
+  }
+
+  const presets = [1, 2, 3].filter((z) => z >= minZoom && z <= maxZoom);
+  if (presets.length === 0) presets.push(1);
+
+  zoomControls.innerHTML = "";
+  presets.forEach((z) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "zoom-btn" + (z === 1 ? " active" : "");
+    btn.textContent = `${z}x`;
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      applyZoom(z);
+    });
+    zoomControls.appendChild(btn);
+  });
+
+  zoomControls.classList.remove("hidden");
+}
+
+async function applyZoom(value) {
+  const clamped = Math.max(minZoom, Math.min(maxZoom, value));
+  currentZoom = clamped;
+
+  if (supportsNativeZoom && activeVideoTrack) {
+    try {
+      await activeVideoTrack.applyConstraints({
+        advanced: [{ zoom: clamped }]
+      });
+    } catch (_) {
+      supportsNativeZoom = false;
+      webcam.style.transform = `scale(${clamped})`;
+    }
+  } else {
+    webcam.style.transform = `scale(${clamped})`;
+  }
+
+  zoomControls.querySelectorAll(".zoom-btn").forEach((btn) => {
+    const btnVal = parseFloat(btn.textContent);
+    btn.classList.toggle("active", Math.abs(btnVal - clamped) < 0.2);
+  });
 }
 
 async function openCameraStream() {
@@ -247,6 +325,7 @@ async function openCameraStream() {
     webcam.srcObject = stream;
     await webcam.play();
     cameraError.classList.add("hidden");
+    setupCameraControls(stream);
     return true;
   } catch (preferredErr) {
     try {
@@ -257,6 +336,7 @@ async function openCameraStream() {
       webcam.srcObject = fallbackStream;
       await webcam.play();
       cameraError.classList.add("hidden");
+      setupCameraControls(fallbackStream);
       return true;
     } catch (fallbackErr) {
       const info = describeCameraError(fallbackErr || preferredErr);
@@ -264,6 +344,37 @@ async function openCameraStream() {
       return false;
     }
   }
+}
+
+function getSquareFrameFromVideo() {
+  const vw = webcam.videoWidth;
+  const vh = webcam.videoHeight;
+  if (!vw || !vh) return webcam;
+
+  const side = Math.min(vw, vh);
+  const effectiveZoom = supportsNativeZoom ? 1 : currentZoom;
+  const zoomedSide = side / effectiveZoom;
+
+  const sx = (vw - zoomedSide) / 2;
+  const sy = (vh - zoomedSide) / 2;
+
+  cropCtx.clearRect(0, 0, 224, 224);
+  cropCtx.drawImage(webcam, sx, sy, zoomedSide, zoomedSide, 0, 0, 224, 224);
+  return cropCanvas;
+}
+
+function getSquareFrameFromImage(img) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return img;
+
+  const side = Math.min(iw, ih);
+  const sx = (iw - side) / 2;
+  const sy = (ih - side) / 2;
+
+  cropCtx.clearRect(0, 0, 224, 224);
+  cropCtx.drawImage(img, sx, sy, side, side, 0, 0, 224, 224);
+  return cropCanvas;
 }
 
 function setBtn(label, disabled) {
@@ -360,7 +471,8 @@ function startScanning() {
 async function loop() {
   if (!isScanning) return;
 
-  const predictions = await model.predict(webcam);
+  const inputFrame = getSquareFrameFromVideo();
+  const predictions = await model.predict(inputFrame);
   let top = predictions[0];
   for (let i = 1; i < predictions.length; i++) {
     if (predictions[i].probability > top.probability) {
@@ -412,6 +524,123 @@ function showResult(label) {
   setBtn("Nieuwe scan", false);
 }
 
+async function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  isScanning = false;
+  stopCurrentStream();
+  cameraError.classList.add("hidden");
+
+  webcam.classList.add("hidden");
+  uploadedImage.classList.remove("hidden");
+  statusMessage.textContent = "LADEN";
+  setBtn("Analyseren...", true);
+
+  const objectUrl = URL.createObjectURL(file);
+  uploadedImage.onload = async () => {
+    try {
+      if (!model) {
+        model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+      }
+
+      const squareInput = getSquareFrameFromImage(uploadedImage);
+      const predictions = await model.predict(squareInput);
+      let top = predictions[0];
+      for (let i = 1; i < predictions.length; i++) {
+        if (predictions[i].probability > top.probability) {
+          top = predictions[i];
+        }
+      }
+
+      showResult(top.className);
+      resultAdvice.textContent += ` (${(top.probability * 100).toFixed(1)}% zekerheid)`;
+      switchTab("diagnose");
+    } catch (err) {
+      showOverlayError(
+        "MODEL NIET GEVONDEN",
+        "Kon ./model/model.json niet laden om de afbeelding te analyseren.",
+        "MODEL MIST"
+      );
+      setBtn("Opnieuw proberen", false);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+      imageUpload.value = "";
+    }
+  };
+
+  uploadedImage.src = objectUrl;
+}
+
+cameraFrame.addEventListener("click", async (e) => {
+  if (!webcam.srcObject || webcam.classList.contains("hidden")) return;
+
+  const rect = cameraFrame.getBoundingClientRect();
+  const xPx = e.clientX - rect.left;
+  const yPx = e.clientY - rect.top;
+  const xNorm = Math.max(0, Math.min(1, xPx / rect.width));
+  const yNorm = Math.max(0, Math.min(1, yPx / rect.height));
+
+  focusRing.style.left = `${xPx}px`;
+  focusRing.style.top = `${yPx}px`;
+  focusRing.classList.remove("hidden", "active");
+  void focusRing.offsetWidth;
+  focusRing.classList.add("active");
+  setTimeout(() => focusRing.classList.remove("active"), 700);
+
+  if (activeVideoTrack && typeof activeVideoTrack.getCapabilities === "function") {
+    const caps = activeVideoTrack.getCapabilities();
+    const advanced = {};
+    if (caps.focusMode && caps.focusMode.includes("single-shot")) {
+      advanced.focusMode = "single-shot";
+    } else if (caps.focusMode && caps.focusMode.includes("continuous")) {
+      advanced.focusMode = "continuous";
+    }
+    if (caps.pointsOfInterest) {
+      advanced.pointsOfInterest = [{ x: xNorm, y: yNorm }];
+    }
+    if (Object.keys(advanced).length > 0) {
+      try {
+        await activeVideoTrack.applyConstraints({ advanced: [advanced] });
+      } catch (_) {
+        // Niet ondersteund door deze browser/lens
+      }
+    }
+  }
+});
+
+cameraFrame.addEventListener(
+  "touchstart",
+  (e) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartZoom = currentZoom;
+    }
+  },
+  { passive: true }
+);
+
+cameraFrame.addEventListener(
+  "touchmove",
+  (e) => {
+    if (e.touches.length === 2 && pinchStartDist) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      applyZoom(pinchStartZoom * (dist / pinchStartDist));
+    }
+  },
+  { passive: true }
+);
+
+cameraFrame.addEventListener("touchend", () => {
+  pinchStartDist = null;
+});
+
+imageUpload.addEventListener("change", handleImageUpload);
+
 camToggleBtn.addEventListener("click", async () => {
   facingMode = facingMode === "environment" ? "user" : "environment";
   updateCamToggleLabel();
@@ -448,53 +677,5 @@ startBtn.addEventListener("click", () => {
     startScanning();
   }
 });
-async function handleImageUpload(event) {
-  const file = event.target.files[0];
-  if (!file) return;
 
-  isScanning = false;
-  stopCurrentStream();
-  cameraError.classList.add("hidden");
-
-  // Wissel weergave naar geüploade afbeelding
-  webcam.classList.add("hidden");
-  uploadedImage.classList.remove("hidden");
-  statusMessage.textContent = "LADEN";
-  setBtn("Analyseren...", true);
-
-  const objectUrl = URL.createObjectURL(file);
-  uploadedImage.onload = async () => {
-    try {
-      if (!model) {
-        model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
-      }
-
-      const predictions = await model.predict(uploadedImage);
-      let top = predictions[0];
-      for (let i = 1; i < predictions.length; i++) {
-        if (predictions[i].probability > top.probability) {
-          top = predictions[i];
-        }
-      }
-
-      showResult(top.className);
-      resultAdvice.textContent += ` (${(top.probability * 100).toFixed(1)}% zekerheid)`;
-      switchTab("diagnose");
-    } catch (err) {
-      showOverlayError(
-        "MODEL NIET GEVONDEN",
-        "Kon ./model/model.json niet laden om de afbeelding te analyseren.",
-        "MODEL MIST"
-      );
-      setBtn("Opnieuw proberen", false);
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-      imageUpload.value = "";
-    }
-  };
-
-  uploadedImage.src = objectUrl;
-}
-
-imageUpload.addEventListener("change", handleImageUpload);
 updateCamToggleLabel();

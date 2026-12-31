@@ -5,6 +5,8 @@ const webcam = document.getElementById("webcam");
 const cameraFrame = document.getElementById("camera-frame");
 const imageUpload = document.getElementById("image-upload");
 const uploadedImage = document.getElementById("uploaded-image");
+const modelPreviewCanvas = document.getElementById("model-preview-canvas");
+const modelPreviewCtx = modelPreviewCanvas.getContext("2d");
 const focusRing = document.getElementById("focus-ring");
 const zoomControls = document.getElementById("zoom-controls");
 const statusMessage = document.getElementById("status-message");
@@ -24,28 +26,22 @@ const slicerSelect = document.getElementById("slicer-select");
 const slicerTips = document.getElementById("slicer-tips");
 
 const MODEL_URL = "./model/";
+const MODEL_INPUT_SIZE = 224;
 const CONFIDENCE_THRESHOLD = 0.75;
 const REQUIRED_FRAMES = 5;
 
 const CLASS_INFO = {
-  Background: { ignore: true },
+  Background: {
+    status: "idle",
+    badge: "GEEN PRINT",
+    title: "Geen print gevonden",
+    advice: "Zet de print in beeld, vul het kader en scan opnieuw."
+  },
   Good: {
     status: "ok",
     badge: "OK",
     title: "Goede print",
     advice: "Geen defect herkend. De print kan met de huidige instellingen doorlopen."
-  },
-  Stringing: {
-    status: "defect",
-    badge: "DEFECT",
-    title: "Stringing",
-    advice: "Draden tussen onderdelen. Pas retractie, temperatuur of travel-snelheid aan."
-  },
-  Warping: {
-    status: "defect",
-    badge: "DEFECT",
-    title: "Warping",
-    advice: "Hoeken trekken los van het glasbed. Verbeter hechting en verminder afkoeling."
   },
   LayerShift: {
     status: "defect",
@@ -63,16 +59,6 @@ const CLASS_INFO = {
 
 const SLICER_PATHS = {
   cura: {
-    Stringing: [
-      { action: "Retraction Distance: verhoog met 10–20%", path: "Print Settings → Travel → Retraction Distance" },
-      { action: "Printing Temperature: verlaag met 3–5% (ca. 5–10 °C)", path: "Print Settings → Material → Printing Temperature" },
-      { action: "Travel Speed: verhoog met 15–25%", path: "Print Settings → Speed → Travel Speed" }
-    ],
-    Warping: [
-      { action: "Build Plate Temp: verhoog met 5–10% (ca. 5 °C)", path: "Print Settings → Material → Build Plate Temperature" },
-      { action: "Brim Width: voeg toe of verhoog tot 5–8 mm", path: "Print Settings → Build Plate Adhesion → Brim Width" },
-      { action: "Initial Fan Speed: zet op 0% (eerste 3–4 lagen)", path: "Print Settings → Cooling → Regular Fan Speed at Layer" }
-    ],
     LayerShift: [
       { action: "Print Acceleration: verlaag met 20–30%", path: "Print Settings → Speed → Enable Acceleration Control" },
       { action: "Travel Speed: verlaag met 15–20%", path: "Print Settings → Speed → Travel Speed" },
@@ -85,16 +71,6 @@ const SLICER_PATHS = {
     ]
   },
   prusa: {
-    Stringing: [
-      { action: "Retraction Length: verhoog met 10–20%", path: "Printers → Extruder 1 → Length" },
-      { action: "Nozzle Temp: verlaag met 3–5% (ca. 5–10 °C)", path: "Filaments → Filament → Nozzle (Other layers)" },
-      { action: "Travel Speed: verhoog met 15–25%", path: "Print Settings → Speed → Travel" }
-    ],
-    Warping: [
-      { action: "Bed Temp: verhoog met 5–10% (ca. 5 °C)", path: "Filaments → Filament → Bed" },
-      { action: "Brim Width: stel in op 5–8 mm", path: "Print Settings → Skirt and brim → Brim width" },
-      { action: "Disable fan for first layers: zet op 3–4 lagen", path: "Filaments → Cooling → Disable fan for the first" }
-    ],
     LayerShift: [
       { action: "Default Acceleration: verlaag met 20–30%", path: "Print Settings → Speed → Acceleration control" },
       { action: "Travel Speed: verlaag met 15–20%", path: "Print Settings → Speed → Travel" },
@@ -107,16 +83,6 @@ const SLICER_PATHS = {
     ]
   },
   bambu: {
-    Stringing: [
-      { action: "Retraction Length: verhoog met 10–20%", path: "Filament settings → Setting Overrides → Length" },
-      { action: "Nozzle Temperature: verlaag met 3–5%", path: "Filament settings → Filament → Nozzle" },
-      { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" }
-    ],
-    Warping: [
-      { action: "Bed Temperature: verhoog met 5–10%", path: "Filament settings → Filament → Bed" },
-      { action: "Brim type: Outer brim only (5–8 mm)", path: "Process → Others → Bed adhesion → Brim type" },
-      { action: "No cooling for first layers: zet op 3–4 lagen", path: "Filament settings → Cooling → No cooling for the first" }
-    ],
     LayerShift: [
       { action: "Normal printing acceleration: verlaag met 20–30%", path: "Process → Speed → Acceleration" },
       { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" },
@@ -129,19 +95,9 @@ const SLICER_PATHS = {
     ]
   },
   orca: {
-    Stringing: [
-      { action: "Retraction Length: verhoog met 10–20%", path: "Filament settings → Setting Overrides → Length" },
-      { action: "Nozzle Temperature: verlaag met 3–5%", path: "Filament settings → Filament → Nozzle" },
-      { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" }
-    ],
-    Warping: [
-      { action: "Bed Temperature: verhoog met 5–10%", path: "Filament settings → Filament → Bed" },
-      { action: "Brim type: Outer brim only (5–8 mm)", path: "Process → Others → Bed adhesion → Brim type" },
-      { action: "No cooling for first layers: zet op 3–4 lagen", path: "Filament settings → Cooling → No cooling for the first" }
-    ],
     LayerShift: [
       { action: "Acceleration: verlaag met 20–30%", path: "Process → Speed → Acceleration" },
-      { action: "Travel Speed: verlaag met 15–20%", path: "Process → Speed → Travel" },
+      { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" },
       { action: "Z hop when retracting: schakel in", path: "Filament settings → Setting Overrides → Z hop" }
     ],
     PoorTopLayer: [
@@ -151,16 +107,6 @@ const SLICER_PATHS = {
     ]
   },
   creality: {
-    Stringing: [
-      { action: "Retraction Distance: verhoog met 10–20%", path: "Filament settings → Setting Overrides → Retraction" },
-      { action: "Nozzle Temp: verlaag met 3–5%", path: "Filament settings → Filament → Nozzle" },
-      { action: "Travel Speed: verhoog met 15–20%", path: "Process → Speed → Travel" }
-    ],
-    Warping: [
-      { action: "Bed Temp: verhoog met 5–10%", path: "Filament settings → Filament → Hot bed" },
-      { action: "Brim: Outer brim only (5–8 mm)", path: "Process → Others → Bed adhesion" },
-      { action: "First layers cooling: zet fan op 0% (3–4 lagen)", path: "Filament settings → Cooling" }
-    ],
     LayerShift: [
       { action: "Acceleration: verlaag met 20–30%", path: "Process → Speed → Acceleration" },
       { action: "Travel Speed: verlaag met 15–20%", path: "Process → Speed → Travel" },
@@ -176,6 +122,7 @@ const SLICER_PATHS = {
 
 let model = null;
 let isScanning = false;
+let scanToken = 0;
 let currentCandidate = "";
 let consecutiveFrames = 0;
 let lastDetectedLabel = null;
@@ -189,16 +136,35 @@ let maxZoom = 3;
 let pinchStartDist = null;
 let pinchStartZoom = 1;
 
-const cropCanvas = document.createElement("canvas");
-cropCanvas.width = 224;
-cropCanvas.height = 224;
-const cropCtx = cropCanvas.getContext("2d");
+function getClassInfo(label) {
+  if (!label) return null;
+  if (CLASS_INFO[label]) return CLASS_INFO[label];
+  const normalized = label.trim().toLowerCase();
+  const matchedKey = Object.keys(CLASS_INFO).find(
+    (key) => key.toLowerCase() === normalized
+  );
+  return matchedKey ? CLASS_INFO[matchedKey] : null;
+}
+
+function getCanonicalLabel(label) {
+  if (!label) return label;
+  const normalized = label.trim().toLowerCase();
+  const matchedKey = Object.keys(CLASS_INFO).find(
+    (key) => key.toLowerCase() === normalized
+  );
+  return matchedKey || label.trim();
+}
+
+function setModelPreviewVisible(visible) {
+  modelPreviewCanvas.classList.toggle("hidden", !visible);
+}
 
 function showOverlayError(tag, message, statusLabel) {
   if (errorTitle) errorTitle.textContent = tag;
   if (errorText) errorText.textContent = message;
   cameraError.classList.remove("hidden");
   statusMessage.textContent = statusLabel;
+  setModelPreviewVisible(false);
 }
 
 function describeCameraError(err) {
@@ -305,6 +271,34 @@ async function applyZoom(value) {
   });
 }
 
+function waitForVideoReady(videoEl, timeoutMs = 6000) {
+  const isReady = () =>
+    videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0;
+
+  if (isReady()) {
+    return Promise.resolve(true);
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      videoEl.removeEventListener("loadeddata", onReady);
+      videoEl.removeEventListener("canplay", onReady);
+      resolve(ok);
+    };
+    const onReady = () => {
+      if (isReady()) finish(true);
+    };
+    const timer = window.setTimeout(() => finish(isReady()), timeoutMs);
+
+    videoEl.addEventListener("loadeddata", onReady);
+    videoEl.addEventListener("canplay", onReady);
+  });
+}
+
 async function openCameraStream() {
   stopCurrentStream();
 
@@ -324,6 +318,10 @@ async function openCameraStream() {
     });
     webcam.srcObject = stream;
     await webcam.play();
+    const ready = await waitForVideoReady(webcam);
+    if (!ready) {
+      throw new Error("VideoReadyTimeout");
+    }
     cameraError.classList.add("hidden");
     setupCameraControls(stream);
     return true;
@@ -335,6 +333,10 @@ async function openCameraStream() {
       });
       webcam.srcObject = fallbackStream;
       await webcam.play();
+      const ready = await waitForVideoReady(webcam);
+      if (!ready) {
+        throw new Error("VideoReadyTimeout");
+      }
       cameraError.classList.add("hidden");
       setupCameraControls(fallbackStream);
       return true;
@@ -346,35 +348,38 @@ async function openCameraStream() {
   }
 }
 
-function getSquareFrameFromVideo() {
-  const vw = webcam.videoWidth;
-  const vh = webcam.videoHeight;
-  if (!vw || !vh) return webcam;
+function renderSquareToModelCanvas(source, digitalZoom = 1) {
+  const sw = source instanceof HTMLVideoElement
+    ? source.videoWidth
+    : source.naturalWidth || source.width;
+  const sh = source instanceof HTMLVideoElement
+    ? source.videoHeight
+    : source.naturalHeight || source.height;
 
-  const side = Math.min(vw, vh);
-  const effectiveZoom = supportsNativeZoom ? 1 : currentZoom;
-  const zoomedSide = side / effectiveZoom;
+  if (!sw || !sh) return null;
 
-  const sx = (vw - zoomedSide) / 2;
-  const sy = (vh - zoomedSide) / 2;
+  const baseSide = Math.min(sw, sh);
+  const effectiveZoom = Math.max(1, digitalZoom);
+  const cropSide = baseSide / effectiveZoom;
 
-  cropCtx.clearRect(0, 0, 224, 224);
-  cropCtx.drawImage(webcam, sx, sy, zoomedSide, zoomedSide, 0, 0, 224, 224);
-  return cropCanvas;
-}
+  const sx = (sw - cropSide) / 2;
+  const sy = (sh - cropSide) / 2;
 
-function getSquareFrameFromImage(img) {
-  const iw = img.naturalWidth || img.width;
-  const ih = img.naturalHeight || img.height;
-  if (!iw || !ih) return img;
-
-  const side = Math.min(iw, ih);
-  const sx = (iw - side) / 2;
-  const sy = (ih - side) / 2;
-
-  cropCtx.clearRect(0, 0, 224, 224);
-  cropCtx.drawImage(img, sx, sy, side, side, 0, 0, 224, 224);
-  return cropCanvas;
+  modelPreviewCanvas.width = MODEL_INPUT_SIZE;
+  modelPreviewCanvas.height = MODEL_INPUT_SIZE;
+  modelPreviewCtx.clearRect(0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE);
+  modelPreviewCtx.drawImage(
+    source,
+    sx,
+    sy,
+    cropSide,
+    cropSide,
+    0,
+    0,
+    MODEL_INPUT_SIZE,
+    MODEL_INPUT_SIZE
+  );
+  return modelPreviewCanvas;
 }
 
 function setBtn(label, disabled) {
@@ -391,6 +396,10 @@ function switchTab(tab) {
 
   panelDiagnose.classList.toggle("hidden", !showDiagnose);
   panelSlicer.classList.toggle("hidden", showDiagnose);
+
+  if (!showDiagnose && !isScanning) {
+    setModelPreviewVisible(false);
+  }
 }
 
 function renderSlicerTips() {
@@ -398,6 +407,11 @@ function renderSlicerTips() {
 
   if (!lastDetectedLabel) {
     slicerTips.innerHTML = `<p class="empty-tip">Scan eerst een printdefect om gerichte slicer-aanpassingen te zien.</p>`;
+    return;
+  }
+
+  if (lastDetectedLabel === "Background") {
+    slicerTips.innerHTML = `<p class="empty-tip">Geen print gedetecteerd — er is geen slicer-advies beschikbaar.</p>`;
     return;
   }
 
@@ -437,7 +451,7 @@ async function initTeachableMachine() {
     if (!model) {
       model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
     }
-    startScanning();
+    await startScanning();
   } catch (err) {
     stopCurrentStream();
     showOverlayError(
@@ -449,62 +463,95 @@ async function initTeachableMachine() {
   }
 }
 
-function startScanning() {
+async function startScanning() {
+  scanToken += 1;
+  const activeToken = scanToken;
+
   resultSection.classList.remove("is-ok", "is-defect");
   resultSection.classList.add("is-idle");
   resultBadge.textContent = "WACHTEND";
   resultTitle.textContent = "—";
-  resultAdvice.textContent = "Houd het onderdeel stil voor de lens.";
+  resultAdvice.textContent = "Wachten op videobeeld...";
   lastDetectedLabel = null;
   renderSlicerTips();
   switchTab("diagnose");
 
   currentCandidate = "";
   consecutiveFrames = 0;
-  isScanning = true;
+  isScanning = false;
 
+  setBtn("Video laden...", true);
+  statusMessage.textContent = "LADEN";
+
+  const ready = await waitForVideoReady(webcam);
+  if (activeToken !== scanToken) return;
+  if (!ready) {
+    showOverlayError(
+      "GEEN VIDEOBEELD",
+      "De camera is geopend maar levert nog geen frames. Probeer opnieuw.",
+      "VIDEO FOUT"
+    );
+    setBtn("Opnieuw proberen", false);
+    return;
+  }
+
+  resultAdvice.textContent = "Houd het onderdeel stil voor de lens.";
+  setModelPreviewVisible(true);
+  isScanning = true;
   setBtn("Bezig met scannen...", true);
   statusMessage.textContent = "ACTIEF";
-  window.requestAnimationFrame(loop);
+  window.requestAnimationFrame(() => loop(activeToken));
 }
 
-async function loop() {
-  if (!isScanning) return;
+async function loop(activeToken) {
+  if (!isScanning || activeToken !== scanToken || !model) return;
 
-  const inputFrame = getSquareFrameFromVideo();
-  const predictions = await model.predict(inputFrame);
-  let top = predictions[0];
-  for (let i = 1; i < predictions.length; i++) {
-    if (predictions[i].probability > top.probability) {
-      top = predictions[i];
+  const zoomForCrop = supportsNativeZoom ? 1 : currentZoom;
+  const modelCanvas = renderSquareToModelCanvas(webcam, zoomForCrop);
+
+  if (modelCanvas) {
+    const predictions = await model.predict(modelCanvas);
+    if (!isScanning || activeToken !== scanToken) return;
+
+    let top = predictions[0];
+    for (let i = 1; i < predictions.length; i++) {
+      if (predictions[i].probability > top.probability) {
+        top = predictions[i];
+      }
+    }
+
+    const label = getCanonicalLabel(top.className);
+    const info = getClassInfo(label);
+
+    if (info && top.probability >= CONFIDENCE_THRESHOLD) {
+      consecutiveFrames = label === currentCandidate ? consecutiveFrames + 1 : 1;
+      currentCandidate = label;
+
+      if (consecutiveFrames >= REQUIRED_FRAMES) {
+        showResult(label, top.probability, { hidePreview: true });
+        return;
+      }
+    } else {
+      currentCandidate = "";
+      consecutiveFrames = 0;
     }
   }
 
-  const label = top.className;
-  const info = CLASS_INFO[label];
-  const ignored = info && info.ignore === true;
-
-  if (!ignored && top.probability >= CONFIDENCE_THRESHOLD) {
-    consecutiveFrames = label === currentCandidate ? consecutiveFrames + 1 : 1;
-    currentCandidate = label;
-
-    if (consecutiveFrames >= REQUIRED_FRAMES) {
-      showResult(label);
-      return;
-    }
-  } else {
-    currentCandidate = "";
-    consecutiveFrames = 0;
-  }
-
-  window.requestAnimationFrame(loop);
+  window.requestAnimationFrame(() => loop(activeToken));
 }
 
-function showResult(label) {
+function showResult(rawLabel, probability = null, options = {}) {
   isScanning = false;
+  scanToken += 1;
+
+  if (options.hidePreview) {
+    setModelPreviewVisible(false);
+  }
+
+  const label = getCanonicalLabel(rawLabel);
   lastDetectedLabel = label;
 
-  const info = CLASS_INFO[label] || {
+  const info = getClassInfo(label) || {
     status: "defect",
     badge: "DEFECT",
     title: label,
@@ -512,15 +559,24 @@ function showResult(label) {
   };
 
   resultSection.classList.remove("is-idle", "is-ok", "is-defect");
-  resultSection.classList.add(info.status === "ok" ? "is-ok" : "is-defect");
+  if (info.status === "ok") {
+    resultSection.classList.add("is-ok");
+  } else if (info.status === "defect") {
+    resultSection.classList.add("is-defect");
+  } else {
+    resultSection.classList.add("is-idle");
+  }
 
   resultBadge.textContent = info.badge;
   resultTitle.textContent = info.title;
-  resultAdvice.textContent = info.advice;
+  resultAdvice.textContent =
+    typeof probability === "number"
+      ? `${info.advice} (${(probability * 100).toFixed(1)}%)`
+      : info.advice;
 
   renderSlicerTips();
 
-  statusMessage.textContent = "VASTGEZET";
+  statusMessage.textContent = info.status === "idle" ? "GEEN PRINT" : "VASTGEZET";
   setBtn("Nieuwe scan", false);
 }
 
@@ -529,11 +585,13 @@ async function handleImageUpload(event) {
   if (!file) return;
 
   isScanning = false;
+  scanToken += 1;
   stopCurrentStream();
   cameraError.classList.add("hidden");
 
   webcam.classList.add("hidden");
   uploadedImage.classList.remove("hidden");
+  setModelPreviewVisible(true);
   statusMessage.textContent = "LADEN";
   setBtn("Analyseren...", true);
 
@@ -544,8 +602,12 @@ async function handleImageUpload(event) {
         model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
       }
 
-      const squareInput = getSquareFrameFromImage(uploadedImage);
-      const predictions = await model.predict(squareInput);
+      const modelCanvas = renderSquareToModelCanvas(uploadedImage, 1);
+      if (!modelCanvas) {
+        throw new Error("InvalidImageDimensions");
+      }
+
+      const predictions = await model.predict(modelCanvas);
       let top = predictions[0];
       for (let i = 1; i < predictions.length; i++) {
         if (predictions[i].probability > top.probability) {
@@ -553,8 +615,7 @@ async function handleImageUpload(event) {
         }
       }
 
-      showResult(top.className);
-      resultAdvice.textContent += ` (${(top.probability * 100).toFixed(1)}% zekerheid)`;
+      showResult(top.className, top.probability, { hidePreview: false });
       switchTab("diagnose");
     } catch (err) {
       showOverlayError(
@@ -570,6 +631,15 @@ async function handleImageUpload(event) {
   };
 
   uploadedImage.src = objectUrl;
+}
+
+async function tryApplyFocusConstraint(track, constraint) {
+  try {
+    await track.applyConstraints({ advanced: [constraint] });
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 cameraFrame.addEventListener("click", async (e) => {
@@ -588,24 +658,37 @@ cameraFrame.addEventListener("click", async (e) => {
   focusRing.classList.add("active");
   setTimeout(() => focusRing.classList.remove("active"), 700);
 
-  if (activeVideoTrack && typeof activeVideoTrack.getCapabilities === "function") {
-    const caps = activeVideoTrack.getCapabilities();
-    const advanced = {};
-    if (caps.focusMode && caps.focusMode.includes("single-shot")) {
-      advanced.focusMode = "single-shot";
-    } else if (caps.focusMode && caps.focusMode.includes("continuous")) {
-      advanced.focusMode = "continuous";
+  if (!activeVideoTrack || typeof activeVideoTrack.getCapabilities !== "function") {
+    return;
+  }
+
+  const caps = activeVideoTrack.getCapabilities();
+  let focusApplied = false;
+
+  if (caps.pointsOfInterest) {
+    focusApplied =
+      (await tryApplyFocusConstraint(activeVideoTrack, {
+        pointsOfInterest: [{ x: xNorm, y: yNorm }]
+      })) || focusApplied;
+  }
+
+  if (Array.isArray(caps.focusMode)) {
+    if (caps.focusMode.includes("single-shot")) {
+      focusApplied =
+        (await tryApplyFocusConstraint(activeVideoTrack, { focusMode: "single-shot" })) ||
+        focusApplied;
+    } else if (caps.focusMode.includes("continuous")) {
+      focusApplied =
+        (await tryApplyFocusConstraint(activeVideoTrack, { focusMode: "continuous" })) ||
+        focusApplied;
     }
-    if (caps.pointsOfInterest) {
-      advanced.pointsOfInterest = [{ x: xNorm, y: yNorm }];
-    }
-    if (Object.keys(advanced).length > 0) {
-      try {
-        await activeVideoTrack.applyConstraints({ advanced: [advanced] });
-      } catch (_) {
-        // Niet ondersteund door deze browser/lens
-      }
-    }
+  }
+
+  if (!focusApplied && isScanning) {
+    statusMessage.textContent = "VASTE FOCUS";
+    setTimeout(() => {
+      if (isScanning) statusMessage.textContent = "ACTIEF";
+    }, 900);
   }
 });
 
@@ -647,6 +730,8 @@ camToggleBtn.addEventListener("click", async () => {
 
   if (webcam.srcObject || isScanning) {
     isScanning = false;
+    scanToken += 1;
+    setModelPreviewVisible(false);
     setBtn("Camera laden...", true);
     statusMessage.textContent = "WISSELEN";
     const ok = await openCameraStream();
@@ -655,7 +740,7 @@ camToggleBtn.addEventListener("click", async () => {
       return;
     }
     if (model) {
-      startScanning();
+      await startScanning();
     } else {
       setBtn("Start scan", false);
       statusMessage.textContent = "KLAAR";
@@ -667,14 +752,14 @@ tabDiagnose.addEventListener("click", () => switchTab("diagnose"));
 tabSlicer.addEventListener("click", () => switchTab("slicer"));
 slicerSelect.addEventListener("change", renderSlicerTips);
 
-startBtn.addEventListener("click", () => {
+startBtn.addEventListener("click", async () => {
   uploadedImage.classList.add("hidden");
   webcam.classList.remove("hidden");
 
   if (!model || !webcam.srcObject) {
-    initTeachableMachine();
+    await initTeachableMachine();
   } else {
-    startScanning();
+    await startScanning();
   }
 });
 

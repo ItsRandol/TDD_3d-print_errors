@@ -27,9 +27,13 @@
             <button id="cam-toggle-btn" class="mini-btn" type="button">CAM: ACHTER</button>
           </div>
         </div>
-        <div class="frame">
+        <div class="frame" id="camera-frame">
           <video id="webcam" autoplay playsinline muted></video>
           <img id="uploaded-image" class="hidden" alt="Geüploade afbeelding" />
+
+          <div id="focus-ring" class="focus-ring hidden" aria-hidden="true"></div>
+          <div id="zoom-controls" class="zoom-controls hidden" aria-label="Zoom"></div>
+
           <div id="camera-error" class="error-overlay hidden" role="alert">
             <strong>CAMERA NIET BESCHIKBAAR</strong>
             <p>Controleer of de camera is aangesloten en toestemming heeft.</p>

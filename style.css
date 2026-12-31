@@ -109,6 +109,12 @@ body {
   flex-shrink: 0;
 }
 
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .mini-btn {
   border: 1.5px solid var(--line);
   background: var(--panel);
@@ -131,8 +137,12 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--ink);
   overflow: hidden;
+  touch-action: none;
 }
 
 #webcam {
@@ -140,6 +150,61 @@ body {
   height: 100%;
   object-fit: cover;
   display: block;
+  transform-origin: center center;
+  transition: transform 0.08s linear;
+}
+
+#uploaded-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: var(--ink);
+}
+
+.focus-ring {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  z-index: 4;
+  transform: translate(-50%, -50%) scale(1.2);
+  opacity: 0;
+  transition: transform 0.18s ease, opacity 0.2s ease;
+}
+
+.focus-ring.active {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+}
+
+.zoom-controls {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+
+.zoom-btn {
+  border: 1.5px solid var(--line);
+  background: rgba(244, 241, 234, 0.92);
+  color: var(--ink);
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.zoom-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
 }
 
 .error-overlay {
@@ -153,6 +218,7 @@ body {
   justify-content: center;
   align-items: flex-start;
   gap: 8px;
+  z-index: 6;
 }
 
 .error-overlay strong {
@@ -330,10 +396,7 @@ body {
 
 @media (max-width: 760px) {
   .sheet {
-    border-left: 0;
-    border-right: 0;
-    border-top: 0;
-    border-bottom: 0;
+    border: 0;
   }
 
   .title-inline {
@@ -342,24 +405,19 @@ body {
 
   .layout {
     grid-template-columns: 1fr;
-    grid-template-rows: 46% 54%;
+    grid-template-rows: auto 1fr;
   }
 
   .camera-block {
     border-right: 0;
     border-bottom: 2px solid var(--line);
   }
-}
-.head-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
-#uploaded-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  background: var(--ink);
+  .camera-block .frame {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 46dvh;
+    flex: none;
+    margin: 0 auto;
+  }
 }
